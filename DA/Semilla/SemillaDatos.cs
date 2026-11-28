@@ -21,12 +21,23 @@ public class SemillaDatos
 
     public SemillaDatos(SistemaSoporteContexto ctx) => _ctx = ctx;
 
-    /// <summary>Crea un Admin y un Agente de demostración. Idempotente: si ya hay usuarios no toca nada.</summary>
     private async Task SembrarUsuariosAsync(string? clave, CancellationToken ct)
     {
-        if (await _ctx.Usuarios.AnyAsync(ct))
+        var existentes = (await _ctx.Usuarios.Select(u => u.Correo).ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var definiciones = new (string Correo, string Nombre, RolUsuario Rol)[]
         {
-            Console.WriteLine("La base ya tiene usuarios. No se agregó ninguno.");
+            ("admin@soporte.local", "Administrador", RolUsuario.Admin),
+            ("supervisor@soporte.local", "Supervisor de soporte", RolUsuario.Supervisor),
+            ("agente@soporte.local", "Agente de soporte", RolUsuario.Agente)
+        };
+
+        var faltantes = definiciones.Where(d => !existentes.Contains(d.Correo)).ToList();
+
+        if (faltantes.Count == 0)
+        {
+            Console.WriteLine("Todos los usuarios de la semilla ya existen. No se agregó ninguno.");
             return;
         }
 
@@ -37,13 +48,17 @@ public class SemillaDatos
             return;
         }
 
-        // Correos en minúscula: AutenticacionFlujo normaliza el correo del login con ToLowerInvariant.
-        _ctx.Usuarios.AddRange(
-            new Usuario { Correo = "admin@soporte.local", Nombre = "Administrador", ClaveHash = HasherPassword.Hashear(clave), Rol = RolUsuario.Admin },
-            new Usuario { Correo = "agente@soporte.local", Nombre = "Agente de soporte", ClaveHash = HasherPassword.Hashear(clave), Rol = RolUsuario.Agente });
+        var nuevos = faltantes.Select(d => new Usuario
+        {
+            Correo = d.Correo,
+            Nombre = d.Nombre,
+            ClaveHash = HasherPassword.Hashear(clave),
+            Rol = d.Rol
+        }).ToList();
 
+        _ctx.Usuarios.AddRange(nuevos);
         await _ctx.SaveChangesAsync(ct);
-        Console.WriteLine("Usuarios creados: admin@soporte.local (Admin) y agente@soporte.local (Agente).");
+        Console.WriteLine($"Usuarios creados: {string.Join(", ", nuevos.Select(u => $"{u.Correo} ({u.Rol})"))}.");
     }
 
     /// <param name="confirmado">true si se pasó --yes (no pregunta).</param>

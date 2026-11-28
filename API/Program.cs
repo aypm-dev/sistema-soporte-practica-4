@@ -147,3 +147,5 @@ app.MapTicketsMinimal();
 app.MapEtiquetas();
 
 app.Run();
+
+public partial class Program { }

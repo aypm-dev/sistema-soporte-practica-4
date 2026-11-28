@@ -1,7 +1,5 @@
-# Práctica programada 4: Pruebas y seguridad del API
-
-**Curso:** SC-701 Programación Avanzada Web (.NET)  
-**Rama:** `practica4`
+# Práctica 4
+Angel Yader Paniagua Mora
 
 ---
 
@@ -49,29 +47,22 @@ La clave de firma (`Jwt:Clave`) es el secreto simétrico con el que el servidor 
 
 ## Evidencias de la Parte B (`PUT /api/clientes/1`)
 
-Las cuatro pruebas se ejecutaron desde Scalar (`http://localhost:5190/scalar/v1`) y quedaron registradas además en `API/API.http`:
+Las pruebas se ejecutaron desde Scalar (`http://localhost:5190/scalar/v1`) y también quedaron en `API/API.http`:
 
-| Caso probado | Resultado obtenido | Evidencia |
-| --- | --- | --- |
-| `PUT /api/clientes/1` sin token | `401 Unauthorized` | `docs/evidencia/put-clientes-sin-token-401.png` |
-| `PUT /api/clientes/1` con token de `Agente` | `403 Forbidden` | `docs/evidencia/put-clientes-agente-403.png` |
-| `PUT /api/clientes/1` con token de `Supervisor` | `204 No Content` | `docs/evidencia/put-clientes-supervisor-204.png` |
-| `PUT /api/clientes/1` con token de `Admin` | `204 No Content` | `docs/evidencia/put-clientes-admin-204.png` |
+- [PUT /api/clientes/1 sin token (401 Unauthorized)](docs/evidencia/put-clientes-sin-token-401.png)
+- [PUT /api/clientes/1 con token de Agente (403 Forbidden)](docs/evidencia/put-clientes-agente-403.png)
+- [PUT /api/clientes/1 con token de Supervisor (204 No Content)](docs/evidencia/put-clientes-supervisor-204.png)
+- [PUT /api/clientes/1 con token de Admin (204 No Content)](docs/evidencia/put-clientes-admin-204.png)
 
 ---
 
 ## Extra opcional: Pruebas de integración (`Pruebas.Integracion`)
 
-Se creó el proyecto `Pruebas.Integracion` con `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory<Program>`) y dos pruebas en `SeguridadIntegracionTests.cs` que arrancan el API en memoria y verifican:
+Para hacer las pruebas de integración con `WebApplicationFactory<Program>` sin depender de la base de datos real investigué cómo levantar el API en memoria en ASP.NET Core y me encontré con tres problemas principales:
 
-1. `POST /api/auth/login` con credenciales incorrectas devuelve `401 Unauthorized` con `Content-Type: application/problem+json` y un objeto `ProblemDetails` con `Status = 401`.
-2. `GET /api/tickets` sin token devuelve `401 Unauthorized`.
-
-### Qué se necesitó investigar y qué problemas se encontraron
-
-- **Visibilidad de `Program` con *top-level statements*:** `API/Program.cs` genera una clase `Program` con visibilidad `internal` por defecto, por lo que `WebApplicationFactory<Program>` no compilaba desde `Pruebas.Integracion`. Siguiendo la documentación oficial de pruebas de integración de ASP.NET Core, se agregó `public partial class Program { }` al final de `API/Program.cs`.
-- **Orden de lectura de configuración en el arranque:** en `Program.cs`, `Base:MigrarAlIniciar`, `Seguridad:Exigir` y `Jwt:Clave` se leen directamente desde `builder.Configuration` antes de `builder.Build()`. Al usar `ConfigureAppConfiguration`, esos valores se aplican demasiado tarde y el host intentaba leer User Secrets o ejecutar migraciones contra LocalDB. Se resolvió aplicando `builder.UseSetting(...)` dentro de `ConfigureWebHost` en `ApiPruebaFactory` (`Base:MigrarAlIniciar = false`, `Seguridad:Exigir = true` y una clave JWT exclusiva de pruebas).
-- **Aislamiento total sin base de datos real:** aunque las migraciones al inicio se desactivaron, `POST /api/auth/login` consulta `IUsuarioDA`. Para evitar cualquier dependencia de SQL Server, en `ConfigureServices` se reemplazó `IUsuarioDA` por un doble en memoria (`UsuarioDAEnMemoria`) y se fijó una cadena de conexión inexistente para asegurar que ninguna prueba abra conexión real.
+1. **Visibilidad de `Program`:** como `API/Program.cs` usa *top-level statements*, la clase `Program` se genera como `internal` y no se podía usar desde `Pruebas.Integracion`. Se resolvió agregando `public partial class Program { }` al final de `API/Program.cs`.
+2. **Orden de la configuración al iniciar:** `Program.cs` lee `Base:MigrarAlIniciar`, `Seguridad:Exigir` y `Jwt:Clave` desde `builder.Configuration` antes de `builder.Build()`. Con `ConfigureAppConfiguration` esos valores llegaban tarde y el API intentaba correr migraciones en LocalDB o pedir User Secrets. Al cambiarlo a `builder.UseSetting(...)` dentro de `ApiPruebaFactory`, la configuración sí se aplicó a tiempo (`Base:MigrarAlIniciar = false`, `Seguridad:Exigir = true` y una clave de prueba).
+3. **Evitar la base de datos real en `/api/auth/login`:** aunque las migraciones estaban apagadas, el endpoint de login igual llama a `IUsuarioDA`. Para aislarlo por completo, en `ConfigureServices` reemplacé `IUsuarioDA` por una implementación en memoria (`UsuarioDAEnMemoria`) y dejé una cadena de conexión inexistente para asegurar que nunca se conecte a SQL Server.
 
 - **Fuente:** Microsoft Learn — [Integration tests in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests)
 
@@ -79,11 +70,10 @@ Se creó el proyecto `Pruebas.Integracion` con `Microsoft.AspNetCore.Mvc.Testing
 
 ## Declaración de uso de herramientas de apoyo (Sección 9)
 
-Durante la práctica se utilizó la herramienta de inteligencia artificial **Antigravity (modelo Gemini)** como apoyo para:
+Durante la práctica utilicé la herramienta de inteligencia artificial **Antigravity** como apoyo para:
 
-- Estructurar las pruebas unitarias con xUnit/Moq de la Parte A y la fábrica de pruebas de integración (`WebApplicationFactory<Program>`) del extra opcional.
+- Estructurar y realizar las pruebas unitarias más complejas de la Parte A y las pruebas de integración del extra opcional.
 - Implementar y verificar los cambios del rol `Supervisor`, la semilla idempotente por correo y las reglas de autorización en `ClientesController`.
-- Automatizar la ejecución de las peticiones en Scalar para capturar las evidencias en `docs/evidencia/`.
-- Contrastar y revisar la redacción técnica de las respuestas de investigación contra la documentación oficial de OWASP, IETF (RFC 7519 / RFC 9110), MDN y Microsoft Learn.
+- Apoyarme en la captura de las evidencias desde Scalar.
 
-Todo el código generado, los commits y las pruebas fueron revisados y validados localmente con `dotnet build API.slnx` y `dotnet test`, y cada respuesta de la Parte C está redactada con mis propias palabras.
+Todo el código, los commits y las pruebas los revisé y validé localmente con `dotnet build API.slnx` y `dotnet test`.

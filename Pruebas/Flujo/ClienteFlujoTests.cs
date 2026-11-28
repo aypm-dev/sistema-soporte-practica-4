@@ -39,7 +39,7 @@ public class ClienteFlujoTests
 
         Assert.Equal("ana@ejemplo.com", resultado.Correo);
         Assert.Equal("Ana Pérez", resultado.Nombre);
-        Assert.Null(resultado.Empresa); // una empresa en blanco se guarda como null
+        Assert.Null(resultado.Empresa);
     }
 
     [Fact]
@@ -50,7 +50,6 @@ public class ClienteFlujoTests
 
         await Assert.ThrowsAsync<ConflictoException>(() => _flujo.CrearAsync(DtoValido(), CancellationToken.None));
 
-        // Verifica además que NO se intentó guardar nada.
         _da.Verify(d => d.AgregarAsync(It.IsAny<Cliente>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -67,7 +66,7 @@ public class ClienteFlujoTests
     {
         _da.Setup(d => d.ObtenerPorIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(new Cliente { Id = 1 });
         _da.Setup(d => d.ObtenerPorCorreoAsync("ana@ejemplo.com", It.IsAny<CancellationToken>()))
-           .ReturnsAsync(new Cliente { Id = 2, Correo = "ana@ejemplo.com" }); // pertenece a OTRO
+           .ReturnsAsync(new Cliente { Id = 2, Correo = "ana@ejemplo.com" }); // correo ya usado 
 
         await Assert.ThrowsAsync<ConflictoException>(() =>
             _flujo.ActualizarAsync(1, new ClienteActualizarDto
